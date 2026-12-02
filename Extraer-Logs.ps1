@@ -32,6 +32,9 @@ Si RLM tampoco acepta el API key para los logs, usa la sesion que ya tienes abie
   peticion a RLM > Request Headers > copia TODO el valor de "Cookie:". Se pega en pantalla sin mostrarse.
   No se guarda en ningun archivo. Si la sesion vence a mitad de camino, el script para y se relanza con una cookie nueva.
 
+La primera vez lee todo el historial y guarda la lista de logs elegidos (resumen-logs.elegidos.csv). Las siguientes
+veces arranca de inmediato con esa lista, mientras no cambien el CSV ni los filtros. Con -SinCache la vuelve a armar.
+
 Se puede cortar y volver a lanzar: sigue donde iba (resumen-logs.hechos.txt).
 Si PowerShell no deja correr el archivo:  powershell -ExecutionPolicy Bypass -File .\Extraer-Logs.ps1 historial.csv ...
 #>
@@ -48,7 +51,8 @@ param(
     [int]$Reintentos = 2,
     [string]$LogLocal,
     [switch]$ConToken,
-    [switch]$ConCookie
+    [switch]$ConCookie,
+    [switch]$SinCache
 )
 
 # ============================== que se saca de cada log ==============================
@@ -225,14 +229,38 @@ $Lib = {
                     $destino = $url + $sep + 'token=' + [uri]::EscapeDataString($token)
                 }
                 $op = @{ Uri = $destino; UseBasicParsing = $true; TimeoutSec = $timeout; ErrorAction = 'Stop' }
-                if ($cookie -and $url -match '^https://') { $op.Headers = @{ Cookie = $cookie } }      # la sesion del navegador, solo por https
-                if ($url -match '^https://') { $op.UseDefaultCredentials = $true }      # la sesion de Windows solo viaja por https
+                if ($cookie -and $url -match '^https://') {
+                    # La sesion del navegador, solo por https. Va en una sesion web con sus cookies: en Windows PowerShell 5.1
+                    # el encabezado Cookie puesto a mano se ignora.
+                    $hostUrl = ([uri]$url).Host
+                    if (-not $script:Sesiones) { $script:Sesiones = @{} }
+                    if (-not $script:Sesiones.ContainsKey($hostUrl)) {
+                        $ses = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+                        foreach ($par in ($cookie -split ';')) {
+                            $par = $par.Trim(); $ig = $par.IndexOf('=')
+                            if ($ig -gt 0) {
+                                try { $ses.Cookies.Add((New-Object System.Net.Cookie ($par.Substring(0, $ig).Trim(), $par.Substring($ig + 1).Trim(), '/', $hostUrl))) } catch { }
+                            }
+                        }
+                        $ses.UseDefaultCredentials = $true
+                        $script:Sesiones[$hostUrl] = $ses
+                    }
+                    $op.WebSession = $script:Sesiones[$hostUrl]
+                }
+                elseif ($url -match '^https://') { $op.UseDefaultCredentials = $true }      # la sesion de Windows solo viaja por https
                 $r = Invoke-WebRequest @op
                 $c = $r.Content
                 if ($c -is [byte[]]) { $c = [System.Text.Encoding]::UTF8.GetString($c) }
                 $c = "$c"
                 $cab = $c; if ($cab.Length -gt 600) { $cab = $cab.Substring(0, 600) }
-                if ($cab -match '<html' -and $cab -match 'login|sign in|sso|saml') { return @{ error = 'pide login (devolvio una pagina de inicio de sesion)' } }
+                if ($cab -match '<html' -and $cab -match 'login|sign in|sso|saml') {
+                    # a donde termino la peticion y que devolvio, sin contenido: sirve para saber por que no entro
+                    $fin = ''; try { $fin = "$($r.BaseResponse.ResponseUri)" } catch { }
+                    if (-not $fin) { try { $fin = "$($r.BaseResponse.RequestMessage.RequestUri)" } catch { } }
+                    $fin = ($fin -split '\?')[0]
+                    $tit = ''; if ($c -match '<title[^>]*>\s*([^<]{1,60})') { $tit = $Matches[1].Trim() }
+                    return @{ error = 'pide login (devolvio una pagina de inicio de sesion)'; detalle = ("termino en: {0} | titulo: {1} | tipo: {2}" -f $fin, $tit, (@($r.Headers['Content-Type']) -join ',')) }
+                }
                 return @{ texto = $c }
             }
             catch {
@@ -258,7 +286,7 @@ $Trabajo = {
         if ($r.error) {
             $err++
             if ($r.error -match 'pide login') { $loginSeguidos++ } else { $loginSeguidos = 0 }
-            if ($enPantalla) { Write-Output ("`n== {0} - {1} - {2}`n   NO SE PUDO LEER: {3}" -f $it.job, $it.ambiente, $it.paso, $r.error) }
+            if ($enPantalla) { Write-Output ("`n== {0} - {1} - {2}`n   NO SE PUDO LEER: {3}" -f $it.job, $it.ambiente, $it.paso, $r.error); if ($r.detalle) { Write-Output ('   ' + $r.detalle) }; Write-Output ('   se pidio: ' + (($it.url -split '\?')[0])) }
             elseif ($r.error -notmatch 'pide login') { Add-Content -LiteralPath $parteCsv -Encoding UTF8 -Value (LineaCsv ($base + @('', '(no se pudo leer)', $r.error))) }
             Write-Output ("#ERR " + $r.error)
             if ($loginSeguidos -ge 5 -and -not $enPantalla) { Write-Output '#SESION'; break }      # la sesion vencio: no seguir golpeando el servidor
@@ -387,6 +415,22 @@ $COLS = @{
 $soloJobs = $null
 if ($Jobs) { $soloJobs = @{}; Get-Content -LiteralPath $Jobs -Encoding UTF8 | ForEach-Object { $t = "$_".Trim().ToLower(); if ($t) { $soloJobs[$t] = 1 } } }
 
+# Cache de la lista de logs elegidos: evita releer todo el historial en cada corrida.
+# Solo guarda job, componente, aplicacion, ambiente, paso, request y el enlace del log. Sin credenciales.
+$rutaCache = ($Salida -replace '\.csv$', '') + '.elegidos.csv'
+$rutaClave = ($Salida -replace '\.csv$', '') + '.elegidos.clave.txt'
+$fh = Get-Item -LiteralPath $Historial
+$clave = @($fh.FullName, $fh.Length, $fh.LastWriteTimeUtc.Ticks, $Pasos, $Componentes) -join '|'
+if ($Jobs) { $fj = Get-Item -LiteralPath $Jobs; $clave += '|' + $fj.Length + '|' + $fj.LastWriteTimeUtc.Ticks }
+$items = $null; $leidas = 0
+if (-not $SinCache -and (Test-Path -LiteralPath $rutaCache) -and (Test-Path -LiteralPath $rutaClave)) {
+    if (("$(Get-Content -LiteralPath $rutaClave -TotalCount 1 -Encoding UTF8)").Trim() -eq $clave) {
+        $items = @(Import-Csv -LiteralPath $rutaCache -Encoding UTF8 | ForEach-Object {
+                @{ job = $_.job; componente = $_.componente; aplicacion = $_.aplicacion; ambiente = $_.ambiente; paso = $_.paso; request_id = $_.request_id; url = $_.url } })
+        Write-Host ("Lista de logs tomada de la corrida anterior ({0}). Para rearmarla usa -SinCache." -f $rutaCache)
+    }
+}
+if ($null -eq $items) {
 Write-Host 'Leyendo el historial (con archivos grandes puede tardar unos minutos)...'
 $map = $null; $best = @{}; $leidas = 0
 Import-Csv -LiteralPath $Historial -Delimiter $delim -Encoding UTF8 | ForEach-Object {
@@ -429,13 +473,17 @@ Import-Csv -LiteralPath $Historial -Delimiter $delim -Encoding UTF8 | ForEach-Ob
     }
 }
 $items = @($best.Values | ForEach-Object { $_.item })
+    $items | ForEach-Object { [pscustomobject]@{ job = $_.job; componente = $_.componente; aplicacion = $_.aplicacion; ambiente = $_.ambiente; paso = $_.paso; request_id = $_.request_id; url = $_.url } } |
+        Export-Csv -LiteralPath $rutaCache -NoTypeInformation -Encoding UTF8
+    Set-Content -LiteralPath $rutaClave -Encoding UTF8 -Value $clave
+}
 
 $rutaHechos = ($Salida -replace '\.csv$', '') + '.hechos.txt'
 $hechos = @{}
 if ((Test-Path -LiteralPath $rutaHechos) -and -not $Probar) { Get-Content -LiteralPath $rutaHechos -Encoding UTF8 | ForEach-Object { $hechos["$_".Trim()] = 1 } }
 $pend = @($items | Where-Object { -not $hechos.ContainsKey($_.url) })
 if ($Probar) { $pend = @($pend | Select-Object -First $Probar) }
-Write-Host ("Filas leidas: {0}. Logs elegidos: {1} (uno por job + ambiente + paso). Ya hechos: {2}. Por hacer ahora: {3}." -f $leidas, $items.Count, ($items.Count - @($items | Where-Object { -not $hechos.ContainsKey($_.url) }).Count), $pend.Count)
+Write-Host ("Logs elegidos: {1} (uno por job + ambiente + paso). Ya hechos: {2}. Por hacer ahora: {3}." -f $leidas, $items.Count, ($items.Count - @($items | Where-Object { -not $hechos.ContainsKey($_.url) }).Count), $pend.Count)
 if (-not $pend.Count) { return }
 
 # --- 2. prueba: pocos logs, a pantalla, sin escribir nada ---
