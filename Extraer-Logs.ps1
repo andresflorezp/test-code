@@ -297,7 +297,9 @@ $Lib = {
 
 # ============================== trabajo de un grupo de logs ==============================
 $Trabajo = {
-    param($items, $parteCsv, $parteHechos, $timeout, $reintentos, $enPantalla, $token, $cookie, $todo)
+    param($items, $parteCsv, $parteHechos, $timeout, $reintentos, $enPantalla, $token, $cookie, $todo, $libTxt)
+    # En segundo plano las funciones llegan como texto (por la linea de comandos no caben: Windows la limita)
+    if ($libTxt) { . ([scriptblock]::Create($libTxt)) }
     $ok = 0; $err = 0; $n = 0; $loginSeguidos = 0
     foreach ($it in $items) {
         $n++
@@ -531,7 +533,7 @@ $t0 = Get-Date
 $trabajos = @()
 for ($i = 0; $i -lt $nH; $i++) {
     $pc = "$baseSalida.parte$i"; $ph = "$baseSalida.parte$i.hechos"
-    $trabajos += Start-Job -InitializationScript $Lib -ScriptBlock $Trabajo -ArgumentList @($grupos[$i], $pc, $ph, $TimeoutSeg, $Reintentos, $false, $Token, $Cookie, ([bool]$Todo))
+    $trabajos += Start-Job -ScriptBlock $Trabajo -ArgumentList @($grupos[$i], $pc, $ph, $TimeoutSeg, $Reintentos, $false, $Token, $Cookie, ([bool]$Todo), $Lib.ToString())
 }
 $avance = @{}; $errores = @{}
 while ($true) {
@@ -547,6 +549,8 @@ while ($true) {
     if (-not $vivos.Count) { break }
     Start-Sleep -Seconds 5
 }
+$caidos = @($trabajos | Where-Object { $_.State -eq 'Failed' })
+if ($caidos.Count) { Write-Host ("`nNo arrancaron {0} de {1} procesos en segundo plano: {2}" -f $caidos.Count, $nH, $caidos[0].ChildJobs[0].JobStateInfo.Reason.Message) }
 $trabajos | Remove-Job -Force
 
 # --- 4. juntar las partes ---
