@@ -26,6 +26,12 @@ Si RLM pide inicio de sesion, usa tu API key de RLM:
   Te la pide en pantalla sin mostrarla. No se guarda en ningun archivo ni queda en el historial de comandos.
   (Tambien la toma de la variable de entorno RLM_TOKEN si ya existe en esa ventana.)
 
+Si RLM tampoco acepta el API key para los logs, usa la sesion que ya tienes abierta en el navegador:
+  .\Extraer-Logs.ps1 historial.csv -Componentes OPENSHIFT -Probar 5 -ConCookie
+  Como sacar la cookie: en el navegador con RLM abierto, F12 > Network (Red) > recarga la pagina > clic en la primera
+  peticion a RLM > Request Headers > copia TODO el valor de "Cookie:". Se pega en pantalla sin mostrarse.
+  No se guarda en ningun archivo. Si la sesion vence a mitad de camino, el script para y se relanza con una cookie nueva.
+
 Se puede cortar y volver a lanzar: sigue donde iba (resumen-logs.hechos.txt).
 Si PowerShell no deja correr el archivo:  powershell -ExecutionPolicy Bypass -File .\Extraer-Logs.ps1 historial.csv ...
 #>
@@ -41,7 +47,8 @@ param(
     [int]$TimeoutSeg = 60,
     [int]$Reintentos = 2,
     [string]$LogLocal,
-    [switch]$ConToken
+    [switch]$ConToken,
+    [switch]$ConCookie
 )
 
 # ============================== que se saca de cada log ==============================
@@ -207,7 +214,7 @@ $Lib = {
         return (($campos | ForEach-Object { '"' + ("$_" -replace '"', '""') + '"' }) -join ',')
     }
 
-    function LeerLog([string]$url, [int]$timeout, [int]$reintentos, [string]$token) {
+    function LeerLog([string]$url, [int]$timeout, [int]$reintentos, [string]$token, [string]$cookie) {
         # Lee el log en memoria con la sesion de Windows. Devuelve @{texto=...} o @{error=...}
         $ultimo = ''
         for ($i = 0; $i -le $reintentos; $i++) {
@@ -218,6 +225,7 @@ $Lib = {
                     $destino = $url + $sep + 'token=' + [uri]::EscapeDataString($token)
                 }
                 $op = @{ Uri = $destino; UseBasicParsing = $true; TimeoutSec = $timeout; ErrorAction = 'Stop' }
+                if ($cookie -and $url -match '^https://') { $op.Headers = @{ Cookie = $cookie } }      # la sesion del navegador, solo por https
                 if ($url -match '^https://') { $op.UseDefaultCredentials = $true }      # la sesion de Windows solo viaja por https
                 $r = Invoke-WebRequest @op
                 $c = $r.Content
@@ -230,7 +238,7 @@ $Lib = {
             catch {
                 $codigo = 0
                 try { $codigo = [int]$_.Exception.Response.StatusCode } catch { }
-                if ($codigo) { $ultimo = "HTTP $codigo" } else { $m = "$($_.Exception.Message)"; if ($token) { $m = $m.Replace($token, '***').Replace([uri]::EscapeDataString($token), '***') }; if ($m.Length -gt 120) { $m = $m.Substring(0, 120) }; $ultimo = $m }
+                if ($codigo) { $ultimo = "HTTP $codigo" } else { $m = "$($_.Exception.Message)"; if ($token) { $m = $m.Replace($token, '***').Replace([uri]::EscapeDataString($token), '***') }; if ($cookie) { $m = $m.Replace($cookie, '***') }; if ($m.Length -gt 120) { $m = $m.Substring(0, 120) }; $ultimo = $m }
                 if (@(401, 403, 404, 410) -contains $codigo) { break }
                 Start-Sleep -Milliseconds (1500 * ($i + 1))
             }
@@ -241,20 +249,22 @@ $Lib = {
 
 # ============================== trabajo de un grupo de logs ==============================
 $Trabajo = {
-    param($items, $parteCsv, $parteHechos, $timeout, $reintentos, $enPantalla, $token)
-    $ok = 0; $err = 0; $n = 0
+    param($items, $parteCsv, $parteHechos, $timeout, $reintentos, $enPantalla, $token, $cookie)
+    $ok = 0; $err = 0; $n = 0; $loginSeguidos = 0
     foreach ($it in $items) {
         $n++
         $base = @($it.job, $it.componente, $it.aplicacion, $it.ambiente, $it.paso, $it.request_id)
-        $r = LeerLog $it.url $timeout $reintentos $token
+        $r = LeerLog $it.url $timeout $reintentos $token $cookie
         if ($r.error) {
             $err++
+            if ($r.error -match 'pide login') { $loginSeguidos++ } else { $loginSeguidos = 0 }
             if ($enPantalla) { Write-Output ("`n== {0} - {1} - {2}`n   NO SE PUDO LEER: {3}" -f $it.job, $it.ambiente, $it.paso, $r.error) }
-            else { Add-Content -LiteralPath $parteCsv -Encoding UTF8 -Value (LineaCsv ($base + @('', '(no se pudo leer)', $r.error))) }
+            elseif ($r.error -notmatch 'pide login') { Add-Content -LiteralPath $parteCsv -Encoding UTF8 -Value (LineaCsv ($base + @('', '(no se pudo leer)', $r.error))) }
             Write-Output ("#ERR " + $r.error)
+            if ($loginSeguidos -ge 5 -and -not $enPantalla) { Write-Output '#SESION'; break }      # la sesion vencio: no seguir golpeando el servidor
         }
         else {
-            $ok++
+            $ok++; $loginSeguidos = 0
             $datos = Extraer $r.texto $it.componente
             $r = $null
             if ($enPantalla) {
@@ -350,6 +360,16 @@ elseif ($ConToken) {
     if (-not $Token) { Write-Host 'No se recibio el API key.'; return }
 }
 
+# --- Cookie de la sesion del navegador: de la variable RLM_COOKIE o preguntada en pantalla. Nunca se escribe en disco. ---
+$Cookie = ''
+if ($env:RLM_COOKIE) { $Cookie = "$($env:RLM_COOKIE)".Trim() }
+elseif ($ConCookie) {
+    $seg = Read-Host -Prompt 'Pega el valor de Cookie de tu sesion de RLM (no se muestra)' -AsSecureString
+    $Cookie = (New-Object System.Management.Automation.PSCredential ('x', $seg)).GetNetworkCredential().Password
+    if ($Cookie) { $Cookie = ($Cookie -replace '^\s*Cookie\s*:\s*', '').Trim() }
+    if (-not $Cookie) { Write-Host 'No se recibio la cookie.'; return }
+}
+
 # --- 1. leer el historial y elegir un log por job + ambiente + paso ---
 $primera = Get-Content -LiteralPath $Historial -TotalCount 1 -Encoding UTF8
 $delim = ','; $mejor = -1
@@ -421,12 +441,12 @@ if (-not $pend.Count) { return }
 # --- 2. prueba: pocos logs, a pantalla, sin escribir nada ---
 if ($Probar) {
     $errores = @{}
-    & $Trabajo $pend '' '' $TimeoutSeg $Reintentos $true $Token | ForEach-Object {
+    & $Trabajo $pend '' '' $TimeoutSeg $Reintentos $true $Token $Cookie | ForEach-Object {
         if ($_ -like '#ERR *') { $e = $_.Substring(5); if ($errores.ContainsKey($e)) { $errores[$e]++ } else { $errores[$e] = 1 } }
         elseif ($_ -like '#FIN *') { $p = $_ -split ' '; Write-Host ("`nBien {0} - con error {1}" -f $p[1], $p[2]) }
         elseif ($_ -notlike '#*') { Write-Host $_ }
     }
-    if ($errores.Keys | Where-Object { $_ -match '401|403|login' }) { if ($Token) { Write-Host "`nRLM no acepto el API key para bajar logs por esta ruta. Avisa antes de intentar otra cosa." } else { Write-Host "`nEl servidor pide sesion. Vuelve a lanzar agregando -ConToken para usar tu API key de RLM." } }
+    if ($errores.Keys | Where-Object { $_ -match '401|403|login' }) { if ($Cookie) { Write-Host "`nRLM no acepto la cookie, o la sesion vencio. Copia una cookie nueva del navegador y vuelve a lanzar: sigue donde iba." } elseif ($Token) { Write-Host "`nRLM no acepto el API key para bajar logs. Vuelve a lanzar con -ConCookie para usar la sesion del navegador." } else { Write-Host "`nEl servidor pide sesion. Vuelve a lanzar con -ConCookie para usar la sesion del navegador." } }
     return
 }
 
@@ -443,7 +463,7 @@ $t0 = Get-Date
 $trabajos = @()
 for ($i = 0; $i -lt $nH; $i++) {
     $pc = "$baseSalida.parte$i"; $ph = "$baseSalida.parte$i.hechos"
-    $trabajos += Start-Job -InitializationScript $Lib -ScriptBlock $Trabajo -ArgumentList @($grupos[$i], $pc, $ph, $TimeoutSeg, $Reintentos, $false, $Token)
+    $trabajos += Start-Job -InitializationScript $Lib -ScriptBlock $Trabajo -ArgumentList @($grupos[$i], $pc, $ph, $TimeoutSeg, $Reintentos, $false, $Token, $Cookie)
 }
 $avance = @{}; $errores = @{}
 while ($true) {
@@ -470,7 +490,7 @@ for ($i = 0; $i -lt $nH; $i++) {
 if ($errores.Count) {
     Write-Host "`nErrores:"
     $errores.GetEnumerator() | Sort-Object -Property Value -Descending | Select-Object -First 8 | ForEach-Object { Write-Host ("  {0,5}  {1}" -f $_.Value, $_.Key) }
-    if ($errores.Keys | Where-Object { $_ -match '401|403|login' }) { if ($Token) { Write-Host "`nRLM no acepto el API key para bajar logs por esta ruta. Avisa antes de intentar otra cosa." } else { Write-Host "`nEl servidor pide sesion. Vuelve a lanzar agregando -ConToken para usar tu API key de RLM." } }
+    if ($errores.Keys | Where-Object { $_ -match '401|403|login' }) { if ($Cookie) { Write-Host "`nRLM no acepto la cookie, o la sesion vencio. Copia una cookie nueva del navegador y vuelve a lanzar: sigue donde iba." } elseif ($Token) { Write-Host "`nRLM no acepto el API key para bajar logs. Vuelve a lanzar con -ConCookie para usar la sesion del navegador." } else { Write-Host "`nEl servidor pide sesion. Vuelve a lanzar con -ConCookie para usar la sesion del navegador." } }
 }
 Write-Host ("`nDetalle en: " + $Salida)
 Write-Host ("Variables (que es comun y que es de cada app) en: " + (Resumir $Salida))
