@@ -1,0 +1,8 @@
+$s = Read-Host 'Cookie' -AsSecureString
+$env:RLM_COOKIE = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
+
+
+$p = Start-Process powershell -PassThru -WindowStyle Hidden -RedirectStandardOutput avance.txt -ArgumentList '-NoProfile -File .\extraerlogs.ps1 ".\consolidado 1.csv" -Componentes OPENSHIFT'
+$env:RLM_COOKIE = $null
+
+Get-Content avance.txt -Tail 3
