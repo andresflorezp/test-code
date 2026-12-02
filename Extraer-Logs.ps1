@@ -32,6 +32,9 @@ Si RLM tampoco acepta el API key para los logs, usa la sesion que ya tienes abie
   peticion a RLM > Request Headers > copia TODO el valor de "Cookie:". Se pega en pantalla sin mostrarse.
   No se guarda en ningun archivo. Si la sesion vence a mitad de camino, el script para y se relanza con una cookie nueva.
 
+Por defecto guarda solo lo que sirve para migrar (destino, tipo, variables de la app, objetos). Lo interno de RLM
+(URLs de Jenkins, Enterprise Build, Radiator, Jira, pivote, tickets) se descarta. Con -Todo se guarda todo.
+
 La primera vez lee todo el historial y guarda la lista de logs elegidos (resumen-logs.elegidos.csv). Las siguientes
 veces arranca de inmediato con esa lista, mientras no cambien el CSV ni los filtros. Con -SinCache la vuelve a armar.
 
@@ -52,7 +55,8 @@ param(
     [string]$LogLocal,
     [switch]$ConToken,
     [switch]$ConCookie,
-    [switch]$SinCache
+    [switch]$SinCache,
+    [switch]$Todo
 )
 
 # ============================== que se saca de cada log ==============================
@@ -68,6 +72,18 @@ $Lib = {
     $script:IGNORAR = '^(ss_transport|tmp_tech_stack_.*|instance_.*|version_(tag|id)_.*|VL_.*|RPM_CHANNEL_ROOT|AUTOMATION_DIR|ext|cmd|shebang|dns|ip_address|os_type_.*|agent_type_.*|os_platform|id|md5|instance_path)$'
     $script:DE_RLM = '^(tech_stacks|request_.*|EBbuildType|RPM_.*|REQUEST_.*|ENVIRONMENT_STAGE|Promotion_Environment|MCD_SCAN_BUILDID)$'
     $script:MAX_VALOR = 300
+    # Configuracion comun de RLM: igual en todos los jobs, no es de la app
+    $script:PLATAFORMA = '^(CITI_EB_.*|CITI_ARTIFACTORY_.*|ARTIFACTORY_.*|EAR_ARTIFACTORY.*|CITI_RADIATOR.*|CITI_GATING.*|CITI_GRAFEAS.*|CITI_JIRA.*|CITI_DRIFT.*|CITI_INTEGRATION.*|CITI_JENKINS.*|CITI_DOCKER_ART_.*|CITI_GENERIC_ART_.*)$'
+    # Propiedades que solo le sirven a RLM para correr: no se migran
+    $script:RUIDO_PROP = '^(CITI_DEST_SCRIPT|CITI_OPENSHIFT_HOME|CITI_OPENSHIFT_USERNAME|CITI_SERVER|script_.*|Promotion_Script|calling_request|CHANNEL_ROOT|CITI_DEPLOYMENT_STATUS|CITI_DEPLOY_CONTENT|CITI_BUILDID|CITI_SNOW_.*|CITI_TARGET_SNOW_SYS|CITI_UAT_CHANGE|ServiceNow_ChangeID|CITI_CHANGE_NUMBER|CITI_GREEN_ZONE_.*|app_route_options?)$'
+
+    function EsRuido([string]$origen, [string]$k) {
+        if ($origen -eq 'plataforma_rlm') { return ($k -notmatch '^CITI_(DOCKER|GENERIC)_ART_REGISTRY_') }      # de la plataforma solo importan los registros por ambiente
+        if ($origen -eq 'propiedad_rlm') { return ($k -match $script:RUIDO_PROP) }
+        if ($origen -eq 'rlm') { return ($k -notmatch '^(tech_stack|clave_desde_cyberark|servidor_destino_rlm)$') }
+        if ($origen -eq 'openshift') { return ($k -match '^(version_.*|comando)$') }
+        return $false
+    }
     $ProgressPreference = 'SilentlyContinue'      # sin barra de progreso: en PowerShell 5.1 vuelve lentisimas las descargas
 
     function Limpiar([string]$nombre, [string]$valor) {
@@ -86,7 +102,7 @@ $Lib = {
         return $v
     }
 
-    function Extraer([string]$texto, [string]$componente) {
+    function Extraer([string]$texto, [string]$componente, [bool]$todo) {
         # Devuelve una lista de filas @(origen, dato, valor), sin repetidos y en orden.
         $out = @(); $seen = @{}; $hosts = @{}; $cmds = @{}; $objs = @()
         $pref = ("$componente").Trim() + '_'
@@ -133,7 +149,7 @@ $Lib = {
                 elseif (-not $hecho -and $estado -eq 'archivos') {
                     if ($ln.StartsWith('/') -and $ln -notmatch ' ') {
                         $base = ($ln -split '/')[-1]
-                        if ($base -match '^params\.dat\.(.+)$') { if ($ambPaquete -notcontains $Matches[1]) { $ambPaquete += $Matches[1] } }
+                        if ($base -match '^(?:params\.dat\.|application-)([A-Za-z0-9_]+?)(?:\.ya?ml|\.properties)?$') { if ($ambPaquete -notcontains $Matches[1]) { $ambPaquete += $Matches[1] } }
                         elseif ($base -match '^deployment[\w.-]*\.(json|ya?ml)$') { if ($plantillas -notcontains $base) { $plantillas += $base } }
                         elseif ($base -and ($otros -notcontains $base) -and $otros.Count -lt 25) { $otros += $base }
                         $hecho = $true
@@ -151,6 +167,7 @@ $Lib = {
                         if ($pref -ne '_' -and $k.Length -gt $pref.Length -and $k.Substring(0, $pref.Length) -ieq $pref) { $k = $k.Substring($pref.Length) }
                         if ($k -notmatch $script:IGNORAR) {
                             $origen = 'propiedad_rlm'
+                            if ($k -match $script:PLATAFORMA) { $origen = 'plataforma_rlm' }
                             if ($tipo -eq 'User Inputs' -or $k -match $script:DE_RLM) { $origen = 'rlm' }
                             $nuevas += , @($origen, $k, (Limpiar $k $val))
                         }
@@ -168,9 +185,12 @@ $Lib = {
                         if ($ln -match '(?:Deployment for Tech Stack\s*:|Final techstack value)\s*(\w+)') { $nuevas += , @('rlm', 'tech_stack', $Matches[1]) }
                         if ($ln -match 'Retrieved CITI_EB_PACKAGE_URL\s*:\s*(\S+)') { $nuevas += , @('rlm', 'paquete_eb', (Limpiar '' $Matches[1])) }
                         if ($ln -match '^Engine Host\s*:\s*(\S+)') { $nuevas += , @('rlm', 'servidor_rlm', $Matches[1]) }
-                        if ($ln -match ' process ' -and $ln -match ' apply ' -and $ln -match 'oc ') {
+                        # ecs: oc process ... | oc apply -f -     cm: oc ... apply -f AMB/application-AMB.yml
+                        if ($ln -match '(?:^|DEBUG:\s*|\|\s*)oc\s' -and $ln -match '\sapply\s+-f\s+\S') {
                             $nuevas += , @('openshift', 'comando_despliegue', (Limpiar '' ($ln -replace '^DEBUG:\s*', '')))
                         }
+                        # cm: RLM guarda una copia del ConfigMap actual antes de aplicar el nuevo
+                        if ($ln -match 'CONFIGMAPS BACKUP CAN BE PERFORMED|Creating ConfigMaps backup') { $nuevas += , @('openshift', 'respaldo_antes_de_aplicar', 'si') }
                         foreach ($m in [regex]::Matches($ln, $script:RE_OBJ, 'IgnoreCase')) {
                             $o = $m.Groups[1].Value + ' (' + $m.Groups[2].Value.ToLower() + ')'
                             if ($objs -notcontains $o) { $objs += $o }
@@ -190,7 +210,7 @@ $Lib = {
             }
 
             foreach ($n in $nuevas) {
-                if ($n[2] -and $out.Count -lt 600) {
+                if ($n[2] -and $out.Count -lt 600 -and ($todo -or -not (EsRuido $n[0] $n[1]))) {
                     $key = $n[0] + [char]1 + $n[1] + [char]1 + $n[2]
                     if (-not $seen.ContainsKey($key)) { $seen[$key] = 1; $out += , $n }
                 }
@@ -198,7 +218,7 @@ $Lib = {
         }
 
         $fin = @()
-        if ($ambPaquete.Count) { $fin += , @('paquete', 'ambientes_con_params', ($ambPaquete -join ', ')) }
+        if ($ambPaquete.Count) { $fin += , @('paquete', 'ambientes_del_paquete', ($ambPaquete -join ', ')) }
         if ($plantillas.Count) { $fin += , @('paquete', 'plantillas', ($plantillas -join ', ')) }
         if ($otros.Count) { $t = ($otros -join ', '); if ($t.Length -gt 300) { $t = $t.Substring(0, 300) }; $fin += , @('paquete', 'otros_archivos', $t) }
         foreach ($o in ($objs | Select-Object -First 30)) { $fin += , @('openshift', 'objeto', $o) }
@@ -209,7 +229,7 @@ $Lib = {
         foreach ($e in ($hosts.GetEnumerator() | Sort-Object -Property Value -Descending | Select-Object -First 15)) { $fin += , @('rlm', 'servidor_mencionado', $e.Key) }
         foreach ($n in $fin) {
             $key = $n[0] + [char]1 + $n[1] + [char]1 + $n[2]
-            if ($n[2] -and -not $seen.ContainsKey($key)) { $seen[$key] = 1; $out += , $n }
+            if ($n[2] -and -not $seen.ContainsKey($key) -and ($todo -or -not (EsRuido $n[0] $n[1]))) { $seen[$key] = 1; $out += , $n }
         }
         return , $out
     }
@@ -277,7 +297,7 @@ $Lib = {
 
 # ============================== trabajo de un grupo de logs ==============================
 $Trabajo = {
-    param($items, $parteCsv, $parteHechos, $timeout, $reintentos, $enPantalla, $token, $cookie)
+    param($items, $parteCsv, $parteHechos, $timeout, $reintentos, $enPantalla, $token, $cookie, $todo)
     $ok = 0; $err = 0; $n = 0; $loginSeguidos = 0
     foreach ($it in $items) {
         $n++
@@ -293,7 +313,7 @@ $Trabajo = {
         }
         else {
             $ok++; $loginSeguidos = 0
-            $datos = Extraer $r.texto $it.componente
+            $datos = Extraer $r.texto $it.componente ([bool]$todo)
             $r = $null
             if ($enPantalla) {
                 Write-Output ("`n== {0} - {1} - {2}" -f $it.job, $it.ambiente, $it.paso)
@@ -373,7 +393,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 
 if ($LogLocal) {
     $texto = Get-Content -LiteralPath $LogLocal -Raw -Encoding UTF8
-    foreach ($d in (Extraer $texto $Componentes)) { '{0,-15} {1,-30} {2}' -f $d[0], $d[1], $d[2] }
+    foreach ($d in (Extraer $texto $Componentes ([bool]$Todo))) { '{0,-15} {1,-30} {2}' -f $d[0], $d[1], $d[2] }
     return
 }
 if (-not $Historial) { Write-Host 'Falta el CSV del historial. Ejemplo:  .\Extraer-Logs.ps1 historial.csv -Componentes OPENSHIFT -Probar 5'; return }
@@ -489,7 +509,7 @@ if (-not $pend.Count) { return }
 # --- 2. prueba: pocos logs, a pantalla, sin escribir nada ---
 if ($Probar) {
     $errores = @{}
-    & $Trabajo $pend '' '' $TimeoutSeg $Reintentos $true $Token $Cookie | ForEach-Object {
+    & $Trabajo $pend '' '' $TimeoutSeg $Reintentos $true $Token $Cookie ([bool]$Todo) | ForEach-Object {
         if ($_ -like '#ERR *') { $e = $_.Substring(5); if ($errores.ContainsKey($e)) { $errores[$e]++ } else { $errores[$e] = 1 } }
         elseif ($_ -like '#FIN *') { $p = $_ -split ' '; Write-Host ("`nBien {0} - con error {1}" -f $p[1], $p[2]) }
         elseif ($_ -notlike '#*') { Write-Host $_ }
@@ -511,7 +531,7 @@ $t0 = Get-Date
 $trabajos = @()
 for ($i = 0; $i -lt $nH; $i++) {
     $pc = "$baseSalida.parte$i"; $ph = "$baseSalida.parte$i.hechos"
-    $trabajos += Start-Job -InitializationScript $Lib -ScriptBlock $Trabajo -ArgumentList @($grupos[$i], $pc, $ph, $TimeoutSeg, $Reintentos, $false, $Token, $Cookie)
+    $trabajos += Start-Job -InitializationScript $Lib -ScriptBlock $Trabajo -ArgumentList @($grupos[$i], $pc, $ph, $TimeoutSeg, $Reintentos, $false, $Token, $Cookie, ([bool]$Todo))
 }
 $avance = @{}; $errores = @{}
 while ($true) {
