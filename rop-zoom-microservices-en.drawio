@@ -1,0 +1,113 @@
+<?xml version="1.0" ?>
+<mxfile host="app.diagrams.net">
+ <diagram id="rop-zoom-microservices-en.drawio" name="ROP zoom-in">
+  <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="830" math="0" shadow="0">
+   <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+    <mxCell id="t" value="&lt;b style=&quot;font-size:24px&quot;&gt;ROP zoom-in — microservices and flow&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;What each ROP microservice does and in what order. Follow the numbers 1 to 9.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=none;strokeColor=none;" vertex="1" parent="1">
+     <mxGeometry x="30" y="10" width="1200" height="60" as="geometry"/>
+    </mxCell>
+    <mxCell id="dev" value="&lt;b style=&quot;font-size:14px&quot;&gt;Developer&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Registers the app once, before the first deployment.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFFFFF;strokeColor=#1F4E79;" vertex="1" parent="1">
+     <mxGeometry x="30" y="110" width="320" height="100" as="geometry"/>
+    </mxCell>
+    <mxCell id="gh" value="&lt;b style=&quot;font-size:15px;color:#1F4E79&quot;&gt;GitHub&lt;/b&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#F7F9FB;strokeColor=#7A8694;container=1;collapsible=0;" vertex="1" parent="1">
+     <mxGeometry x="30" y="240" width="320" height="450" as="geometry"/>
+    </mxCell>
+    <mxCell id="cd" value="&lt;b style=&quot;font-size:14px&quot;&gt;CD repo&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;App configuration per environment.&lt;br&gt;&lt;b&gt;To be defined:&lt;/b&gt; separate repo or a .deploy folder in the app repo.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFF7DB;strokeColor=#C9A227;" vertex="1" parent="gh">
+     <mxGeometry x="20" y="45" width="280" height="150" as="geometry"/>
+    </mxCell>
+    <mxCell id="app" value="&lt;b style=&quot;font-size:14px&quot;&gt;App repo&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Source code.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#EAF1F8;strokeColor=#1F4E79;" vertex="1" parent="gh">
+     <mxGeometry x="20" y="225" width="280" height="70" as="geometry"/>
+    </mxCell>
+    <mxCell id="ci" value="&lt;b style=&quot;font-size:14px&quot;&gt;③ CI&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Builds, publishes the artifact and reports the build.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#EAF1F8;strokeColor=#1F4E79;" vertex="1" parent="gh">
+     <mxGeometry x="20" y="335" width="280" height="95" as="geometry"/>
+    </mxCell>
+    <mxCell id="zr" value="&lt;b style=&quot;font-size:15px;color:#1F4E79&quot;&gt;ROP and its microservices&lt;/b&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFFFFF;strokeColor=#1F4E79;container=1;collapsible=0;" vertex="1" parent="1">
+     <mxGeometry x="520" y="84" width="780" height="606" as="geometry"/>
+    </mxCell>
+    <mxCell id="ss" value="&lt;b style=&quot;font-size:14px&quot;&gt;① Self Service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Registers the app from its source code and creates its first configuration in the CD repo.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#EAF1F8;strokeColor=#1F4E79;" vertex="1" parent="zr">
+     <mxGeometry x="20" y="46" width="310" height="110" as="geometry"/>
+    </mxCell>
+    <mxCell id="env" value="&lt;b style=&quot;font-size:14px&quot;&gt;② Environment Management&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Stores app and target data, in layers and with templates.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFF7DB;strokeColor=#C9A227;" vertex="1" parent="zr">
+     <mxGeometry x="450" y="46" width="310" height="110" as="geometry"/>
+    </mxCell>
+    <mxCell id="am" value="&lt;b style=&quot;font-size:14px&quot;&gt;⑤ Application Management&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Changes values in the CD repo when the ROP asks. The repo is never edited by hand.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#EAF1F8;strokeColor=#1F4E79;" vertex="1" parent="zr">
+     <mxGeometry x="20" y="256" width="310" height="120" as="geometry"/>
+    </mxCell>
+    <mxCell id="rop" value="&lt;b style=&quot;font-size:14px&quot;&gt;⑥ ROP · orchestrator&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#FFFFFF&quot;&gt;Has its own UI. Receives the build, manages promotion and requests the deployment.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#1F4E79;strokeColor=#1F4E79;fontColor=#FFFFFF;" vertex="1" parent="zr">
+     <mxGeometry x="450" y="256" width="310" height="120" as="geometry"/>
+    </mxCell>
+    <mxCell id="bm" value="&lt;b style=&quot;font-size:14px&quot;&gt;④ Build Management&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Receives and manages all build information.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#EAF1F8;strokeColor=#1F4E79;" vertex="1" parent="zr">
+     <mxGeometry x="20" y="476" width="310" height="110" as="geometry"/>
+    </mxCell>
+    <mxCell id="rm" value="&lt;b style=&quot;font-size:14px&quot;&gt;⑦ Release Management&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Receives the information from the ROP and sends the contract to AAP.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#EAF1F8;strokeColor=#1F4E79;" vertex="1" parent="zr">
+     <mxGeometry x="450" y="476" width="310" height="110" as="geometry"/>
+    </mxCell>
+    <mxCell id="aap" value="&lt;b style=&quot;font-size:14px&quot;&gt;⑧ AAP&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Receives the contract via API and runs job templates, playbooks and roles.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFFFFF;strokeColor=#1F4E79;" vertex="1" parent="1">
+     <mxGeometry x="1400" y="540" width="270" height="130" as="geometry"/>
+    </mxCell>
+    <mxCell id="dest" value="&lt;b style=&quot;font-size:14px&quot;&gt;⑨ Target&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size:12px;color:#44546A&quot;&gt;Server or platform where the app is deployed.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFFFFF;strokeColor=#1F4E79;" vertex="1" parent="1">
+     <mxGeometry x="1400" y="330" width="270" height="110" as="geometry"/>
+    </mxCell>
+    <mxCell id="nota" value="&lt;span style=&quot;font-size:12px&quot;&gt;&lt;b&gt;Once (1 and 2):&lt;/b&gt; the developer registers the app in Self Service, which creates the first configuration in the CD repo. The app is loaded into Environment Management with its layers and templates.&lt;br&gt;&lt;b&gt;On every deployment (3 to 9):&lt;/b&gt; CI → Build Management → ROP → if values must change, Application Management updates the CD repo → ROP requests the deployment → Release Management sends the contract → AAP.&lt;br&gt;Blue: pushes or sends. Green: reads or returns. Yellow: where the data lives.&lt;/span&gt;" style="rounded=1;arcSize=6;absoluteArcSize=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingRight=8;spacingTop=5;strokeWidth=2;fontColor=#14273A;fillColor=#FFFFFF;strokeColor=#7A8694;dashed=1;" vertex="1" parent="1">
+     <mxGeometry x="30" y="712" width="1640" height="98" as="geometry"/>
+    </mxCell>
+    <mxCell id="e2" value="" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.500;exitY=1.000;exitDx=0;exitDy=0;entryX=0.500;entryY=0.000;entryDx=0;entryDy=0;" edge="1" parent="1" source="app" target="ci">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e3" value="registers the app" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1.000;exitY=0.500;exitDx=0;exitDy=0;entryX=0.000;entryY=0.273;entryDx=0;entryDy=0;" edge="1" parent="1" source="dev" target="ss">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e4" value="first configuration" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.000;exitY=0.773;exitDx=0;exitDy=0;entryX=1.000;entryY=0.233;entryDx=0;entryDy=0;" edge="1" parent="1" source="ss" target="cd">
+     <mxGeometry relative="1" as="geometry">
+      <Array as="points">
+       <mxPoint x="400" y="215"/>
+       <mxPoint x="400" y="320"/>
+      </Array>
+     </mxGeometry>
+    </mxCell>
+    <mxCell id="e5" value="updates" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.000;exitY=0.500;exitDx=0;exitDy=0;entryX=1.000;entryY=0.700;entryDx=0;entryDy=0;" edge="1" parent="1" source="am" target="cd">
+     <mxGeometry relative="1" as="geometry">
+      <Array as="points">
+       <mxPoint x="440" y="400"/>
+       <mxPoint x="440" y="390"/>
+      </Array>
+     </mxGeometry>
+    </mxCell>
+    <mxCell id="e6" value="build data" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1.000;exitY=0.495;exitDx=0;exitDy=0;entryX=0.000;entryY=0.564;entryDx=0;entryDy=0;" edge="1" parent="1" source="ci" target="bm">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e7" value="build data" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1.000;exitY=0.455;exitDx=0;exitDy=0;entryX=0.000;entryY=0.833;entryDx=0;entryDy=0;" edge="1" parent="1" source="bm" target="rop">
+     <mxGeometry relative="1" as="geometry">
+      <Array as="points">
+       <mxPoint x="908" y="610"/>
+       <mxPoint x="908" y="440"/>
+      </Array>
+     </mxGeometry>
+    </mxCell>
+    <mxCell id="e8" value="change values" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.000;exitY=0.267;exitDx=0;exitDy=0;entryX=1.000;entryY=0.267;entryDx=0;entryDy=0;" edge="1" parent="1" source="rop" target="am">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e9" value="configuration" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1B6E3C;strokeWidth=2;fontSize=12;fontColor=#1B6E3C;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1.000;exitY=0.567;exitDx=0;exitDy=0;entryX=0.000;entryY=0.567;entryDx=0;entryDy=0;" edge="1" parent="1" source="am" target="rop">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e10" value="environment data" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1B6E3C;strokeWidth=2;fontSize=12;fontColor=#1B6E3C;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.500;exitY=1.000;exitDx=0;exitDy=0;entryX=0.500;entryY=0.000;entryDx=0;entryDy=0;" edge="1" parent="1" source="env" target="rop">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e11" value="requests deployment" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.500;exitY=1.000;exitDx=0;exitDy=0;entryX=0.500;entryY=0.000;entryDx=0;entryDy=0;" edge="1" parent="1" source="rop" target="rm">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e12" value="contract" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=4;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1.000;exitY=0.273;exitDx=0;exitDy=0;entryX=0.000;entryY=0.385;entryDx=0;entryDy=0;" edge="1" parent="1" source="rm" target="aap">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e13" value="result" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1B6E3C;strokeWidth=2;fontSize=12;fontColor=#1B6E3C;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.000;exitY=0.769;exitDx=0;exitDy=0;entryX=1.000;entryY=0.727;entryDx=0;entryDy=0;" edge="1" parent="1" source="aap" target="rm">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e14" value="deploys" style="endArrow=block;endFill=1;html=1;rounded=0;strokeColor=#1F4E79;strokeWidth=2;fontSize=12;fontColor=#1F4E79;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.500;exitY=0.000;exitDx=0;exitDy=0;entryX=0.500;entryY=1.000;entryDx=0;entryDy=0;" edge="1" parent="1" source="aap" target="dest">
+     <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+   </root>
+  </mxGraphModel>
+ </diagram>
+</mxfile>
