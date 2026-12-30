@@ -1,0 +1,91 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// CONTRATO ROP → AAP · versión 1.0
+//
+// POST https://<gateway-aap>/api/controller/v2/job_templates/deploy++Banamex/launch/
+// Authorization: Bearer <token del ROP>
+// Content-Type: application/json
+//
+//   deploy   = nombre del job template (uno solo para todas las tecnologías)
+//   Banamex  = organización en AAP
+//
+// Los comentarios son solo documentación: el JSON que se envía no los lleva.
+// Todos los valores son de ejemplo.
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // ─── PARA AAP: con qué se ejecuta el job ─────────────────────────────────
+  "inventory": 12,               // Inventario de la familia. Id en ese AAP (cambia por ambiente).
+  "execution_environment": 7,    // Imagen de ejecución de la familia. Id en ese AAP.
+  "job_type": "run",             // "run" despliega · "check" simula sin aplicar nada
+  "verbosity": 0,                // 0 normal · 3 detalle para troubleshooting · 5 máximo
+  "diff_mode": false,            // true = el log muestra qué cambió
+  "timeout": 1800,               // Segundos; pasado ese tiempo AAP corta el job
+
+  // ─── PARA EL PLAYBOOK: qué se despliega y dónde ──────────────────────────
+  "extra_vars": {
+
+    "contract_version": "1.0",   // El playbook rechaza versiones que no conoce
+
+    // Igual para cualquier tecnología
+    "deployment": {
+      "family": "openshift",            // Familia: openshift, linux, windows, api, db
+      "tech_stack": "java_container",   // Nombre del rol que hace el despliegue
+      "app_name": "demo-hsm-conf",      // Unidad desplegable
+      "environment": "dev",             // dev, sit, uat, perf, prod
+      "inventory_group": "ocp_dev"      // Grupo del inventario: el clúster o el grupo de servidores
+    },
+
+    // Lo que SOLO necesita este tech stack. Cada rol declara qué espera aquí.
+    // Es el único bloque cuyo contenido cambia de una tecnología a otra.
+    "parameters": {
+      "namespace": "demo-pagos-d"       // Proyecto de OpenShift
+    },
+
+    // Lo que se despliega. Una entrada por artefacto, con el nombre que pide el rol.
+    // Si solo cambió la configuración, se manda el mismo artefacto que ya está desplegado.
+    "artifacts": {
+      "app": {
+        "type": "image",                                              // image, war, ear…
+        "url": "artifactory.example.net/demo/demo-hsm-conf:1.4.2",    // Ubicación completa
+        "version": "1.4.2",                                           // Versión que entrega el CI
+        "commit": "5c1e9a7b2d4f6083a1c3e5b7d9f0a2c4e6b8d0f1"          // Commit con el que se construyó (40 caracteres)
+      }
+    },
+
+    // Dónde está la carpeta de configuración de la app. El playbook baja solo esa carpeta.
+    "app_configuration": {
+      "repo_url": "https://git.example.net/demo/demo-hsm-conf.git",   // Repo de la app
+      "commit": "8b21d04a6f3c9e7d15a0b2c4d6e8f0a1b3c5d7e9",           // Último commit (40 caracteres); de ahí se baja
+      "path": ".deploy"                                               // Carpeta dentro del repo
+    },
+
+    // Dónde está en CyberArk cada secreto que el job necesita para conectarse.
+    // Nunca el secreto: solo su ubicación. safe = contenedor · object = nombre del secreto.
+    "credential_refs": {
+      "openshift": { "safe": "CAMBIAR-safe", "object": "CAMBIAR-token-ocp-dev" },       // Token de oc
+      "git":       { "safe": "CAMBIAR-safe", "object": "CAMBIAR-token-lectura-repos" }  // Para bajar .deploy
+    },
+
+    // Solo trazabilidad. El playbook no decide nada con esto; se puede ampliar sin subir la versión.
+    "metadata": {
+      "csi": "900001",                              // CSI de la aplicación
+      "deployable_unit": "900001-demo-hsm-conf",    // Identificador de la unidad desplegable
+      "request_id": "rop-2026-000123",              // Id de la ejecución en el ROP
+      "requested_by": "usuario.demo",               // Quién lo pidió
+      "change_ticket": null                         // Ticket de ServiceNow; solo en PROD y COB
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RESPUESTA DE AAP
+//
+//   { "job": 1234, "ignored_fields": {} }
+//
+//   job             = id del job. El ROP lo guarda junto a su request_id.
+//   ignored_fields  = tiene que venir vacío. Si trae algo, AAP no aplicó ese campo.
+//
+// CONSULTAR EL ESTADO
+//
+//   GET https://<gateway-aap>/api/controller/v2/jobs/1234/
+//   status: pending → waiting → running → successful | failed | error | canceled
+// ═══════════════════════════════════════════════════════════════════════════
