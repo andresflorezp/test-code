@@ -1,0 +1,44 @@
+Hola equipo, ¿cómo van?
+
+Necesito su ayuda para crear en AAP (dev) un job template que apunte a nuestro playbook de despliegue. Es para probar el flujo completo ROP → AAP con un role mock, sin tocar ningún cluster.
+
+Esto es lo que se necesita:
+
+1. Project
+- Name: automation-cd-ansible-platform
+- Organization: Banamex
+- Source control: Git
+- URL: <URL-DEL-REPO>
+- Branch: main
+- Credential: la de GitHub que ya existe (tipo Source Control)
+
+2. Inventory
+- Name: openshift-dev
+- Organization: Banamex
+- Source: "Sourced from a Project", con el project de arriba
+- Inventory file: inventories/dev/hosts.yml
+- Overwrite: activo
+
+3. Job template
+- Name: deploy
+- Organization: Banamex
+- Job type: Run
+- Project: automation-cd-ansible-platform
+- Playbook: playbooks/desplegar.yml
+- Inventory: el del punto 2
+- Execution environment: el que tengamos disponible hoy (puede ser el minimal o el supported)
+- Credentials: ninguna por ahora (el mock corre local, no se conecta a nada), si vamos teniendo mas lo vamos agregando a nuestro mock
+- Concurrent jobs: activo
+- Prompt on launch activo en: Variables, Inventory, Execution environment, Job type, Verbosity, Show changes (diff mode) y Timeout
+
+4. Permisos
+- El usuario de servicio de ROP con rol Execute sobre el job template y Use sobre el inventory y el execution environment. esto es basicamente el token para poder lanzar la prueba con el contrato
+
+Cuando esté creado, me ayudan por favor con estos datos para armar la llamada:
+- id del inventory
+- id del execution environment
+- nombre exacto del job template y de la organización
+
+Con eso lanzo la primera prueba y les comparto el resultado. Si algo de esto no se puede o lo manejan de otra forma, me dicen y lo ajustamos.
+
+¡Gracias!
